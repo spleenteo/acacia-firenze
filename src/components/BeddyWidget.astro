@@ -9,10 +9,10 @@ const { locale, beddyId } = Astro.props
 
 {beddyId && (
   <>
-    <!-- Beddy Booking Widget using custom element -->
-    <beddy-bar lang={locale} widgetcode={beddyId}></beddy-bar>
+    <!-- Beddy Booking Widget using custom element (works on first-load) -->
+    <beddy-bar id="beddy-bar" lang={locale} widgetcode={beddyId}></beddy-bar>
     
-    <!-- Beddy Script -->
-    <script defer src="https://cdn.beddy.io/bol/prod/beddybar.js?release13052020_v0"></script>
+    <!-- External loader so CSP won't block inline code; hooks into Astro events -->
+    <script src="/beddy-loader.js" defer></script>
   </>
 )}
