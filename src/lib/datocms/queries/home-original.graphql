@@ -42,7 +42,10 @@ query GetHomePageOriginal($locale: SiteLocale!) {
         url
         alt
         title
-        responsiveImage(imgixParams: { w: 600, h: 400, auto: format, crop: focalpoint, fit: fill }, sizes: "(max-width: 768px) 100vw, 600px") {
+        responsiveImage(
+          imgixParams: { w: 800, h: 800, auto: format, fit: crop, crop: edges },
+          sizes: "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+        ) {
           src
           srcSet
           width

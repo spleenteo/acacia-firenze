@@ -1,0 +1,58 @@
+---
+import type { MoodBaseFragment } from '@lib/datocms/types'
+import { t } from '@lib/i18n'
+import { Image } from '@datocms/astro'
+
+export interface Props {
+  mood: MoodBaseFragment
+  locale: string
+}
+
+const { mood, locale } = Astro.props
+const moodLabel = t('mood', {}, locale)
+const subtitle = mood.claim || mood.description || `Discover the ${mood.name} mood in Florence`
+---
+
+<div class="group relative overflow-hidden">
+  <a href={`/${locale}/moods/${mood.slug}`} class="block">
+    <div class="relative aspect-square">
+      <!-- Image fills the square box and crops on overflow -->
+      <div class="absolute inset-0 overflow-hidden">
+        {mood.image?.responsiveImage ? (
+          <Image
+            data={mood.image.responsiveImage}
+            pictureClass="block w-full h-full"
+            imgClass="block w-full h-full object-cover will-change-transform group-hover:scale-110 transition-transform duration-500 ease-out"
+          />
+        ) : (
+          <div class="w-full h-full bg-gray-200 flex items-center justify-center">
+            <span class="text-gray-400">No image</span>
+          </div>
+        )}
+      </div>
+
+      <!-- Base gradient for readability -->
+      <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent z-10"></div>
+
+      <!-- Hover overlay background -->
+      <div class="absolute inset-0 bg-black/75 opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-out z-20"></div>
+
+      <!-- Title + subtitle block: title always visible; subtitle fades in; block slides up on hover -->
+      <div class="absolute left-0 right-0 px-8 pb-6 z-30 bottom-0 transition-all duration-300 ease-out
+                  group-hover:bottom-28 md:group-hover:bottom-32">
+        <h3 class="text-white text-3xl font-semibold drop-shadow-sm select-none">{mood.name}</h3>
+        <p class="mt-2 text-white/90 text-sm md:text-base opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100">
+          {subtitle}
+        </p>
+      </div>
+
+      <!-- CTA button: hidden by default; appears on hover; sits below the text block -->
+      <div class="absolute left-0 right-0 px-8 pb-6 z-30 bottom-0">
+        <span class="inline-block bg-white text-acacia-primary text-xs font-semibold px-4 py-2 rounded-full w-max
+                       opacity-0 translate-y-2 transition-all duration-300 ease-out group-hover:opacity-100 group-hover:translate-y-0">
+          {locale === 'it' ? 'Scopri di più' : 'Learn more'} →
+        </span>
+      </div>
+    </div>
+  </a>
+</div>
