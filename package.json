@@ -11,10 +11,8 @@
     "codegen": "graphql-codegen --config .graphqlrc.ts",
     "codegen:watch": "graphql-codegen --config .graphqlrc.ts --watch",
     "translations:fetch": "node scripts/fetch-translations.mjs",
-    "build:cloudflare": "npm run translations:fetch && astro build",
-    "preview:cloudflare": "wrangler pages dev dist",
-    "deploy:preview": "npm run build:cloudflare && wrangler pages deploy dist --project-name=acacia-firenze --branch=preview",
-    "deploy": "npm run build:cloudflare && wrangler pages deploy dist --project-name=acacia-firenze && echo '\n⚠️  Note: Direct uploads create preview deployments. To promote to production:\n1. Visit https://dash.cloudflare.com/1ed0bcbfc2f1e696c278f37de34d8ef2/pages/view/acacia-firenze\n2. Find your deployment and click \"Promote to Production\"\n'"
+    "vercel:build": "vercel build",
+    "deploy:vercel": "vercel deploy --prod"
   },
   "dependencies": {
     "@datocms/astro": "^0.6.2",
@@ -36,10 +34,9 @@
     "tailwindcss": "^4.1.11"
   },
   "devDependencies": {
-    "@astrojs/cloudflare": "^12.6.0",
+    "@astrojs/vercel": "^9.0.0",
     "@datocms/cli": "^3.1.7",
     "@graphql-codegen/typed-document-node": "^5.1.2",
-    "@types/js-cookie": "^3.0.6",
-    "wrangler": "^4.23.0"
+    "@types/js-cookie": "^3.0.6"
   }
 }

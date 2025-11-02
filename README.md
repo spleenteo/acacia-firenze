@@ -13,7 +13,7 @@ Acacia Firenze showcases luxury apartments in the historic center of Florence, p
 - 🎨 Mood-based thematic collections
 - 📱 Fully responsive design
 - 🖼️ Optimized responsive images with DatoCMS integration
-- ⚡ Server-side rendering with Cloudflare Pages
+- ⚡ Server-side rendering on Vercel
 - 🔍 Fuzzy search functionality
 - 🎯 SEO optimized with DatoCMS integration
 - 📅 Integrated Beddy.io booking widget
@@ -21,7 +21,7 @@ Acacia Firenze showcases luxury apartments in the historic center of Florence, p
 ## 🚀 Live Demo
 
 - Preview: https://086ec123.acacia-firenze.pages.dev
-- Production: https://acacia-firenze.pages.dev (configure in Cloudflare)
+- Production: https://acacia-firenze.vercel.app
 - GitHub: https://github.com/spleenteo/acacia-firenze
 
 ## 🛠️ Tech Stack
@@ -31,7 +31,7 @@ Acacia Firenze showcases luxury apartments in the historic center of Florence, p
 - **CMS**: DatoCMS (GraphQL API)
 - **Images**: @datocms/astro for responsive image optimization
 - **Icons**: Iconify (Iconoir set)
-- **Deployment**: Cloudflare Pages
+- **Deployment**: Vercel
 - **Type Safety**: TypeScript + GraphQL Code Generator
 
 ## 📦 Installation
@@ -58,9 +58,8 @@ cp .env.example .env
 | `npm run preview` | Preview build locally |
 | `npm run codegen` | Generate TypeScript types from GraphQL |
 | `npm run codegen:watch` | Watch mode for GraphQL codegen |
-| `npm run preview:cloudflare` | Preview with Cloudflare locally |
-| `npm run deploy:test` | Deploy to Cloudflare preview |
-| `npm run deploy` | Deploy to Cloudflare production |
+| `npm run vercel:build` | Run Vercel’s build locally |
+| `npm run deploy:vercel` | Deploy the current branch to Vercel production |
 
 ## 📁 Project Structure
 
@@ -101,24 +100,24 @@ cp .env.example .env
 
 ## 🌍 Deployment
 
-The site is deployed on Cloudflare Pages with server-side rendering support.
+The production deployment runs on Vercel.
 
 ### Quick Deploy
 ```bash
-# Login to Cloudflare
-npx wrangler login
+# Login to Vercel
+npx vercel login
 
-# Deploy to preview
-npm run deploy:test
+# Create a preview deployment
+npx vercel deploy
 
-# Deploy to production
-npm run deploy
+# Promote to production
+npm run deploy:vercel
 ```
 
-### Environment Variables in Cloudflare
-1. Go to Cloudflare Dashboard > Workers & Pages > acacia-firenze
-2. Settings > Environment variables
-3. Add `DATOCMS_API_TOKEN` for production
+### Environment Variables in Vercel
+Configure the following under **Project Settings → Environment Variables**:
+1. `DATOCMS_API_TOKEN` – Read-only CDA token (also used locally for schema generation)
+2. `DATOCMS_ENVIRONMENT` – DatoCMS environment name (optional, defaults to `start`)
 
 See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed deployment instructions.
 

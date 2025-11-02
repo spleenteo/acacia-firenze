@@ -1,67 +1,29 @@
-**Deployments**
-
-- Default deployment target is Vercel; README documents linking the repo, syncing env vars, and running `vercel deploy --prod`; build command is `npm run build` with static output in `dist/` (README.md:57-80, astro.config.mjs:1-18).
-- A `wrangler.toml` is present for Cloudflare Pages with `pages_build_output_dir = "./dist"`, but there is no Cloudflare adapter configured, so deployments there remain manual (wrangler.toml:1-3).
-- Local dev (`npm run dev`) ora invoca `npm run sync-datocms` prima di `astro dev`, generando lo `schema.ts` (se `DATOCMS_API_TOKEN` è disponibile; lo script legge automaticamente anche dal file `.env` e propaga eventuali `DATOCMS_CMA_TOKEN` legacy) e scaricando `https://www.datocms.com/docs/llms-full.txt` in `docs/DATOCMS.md` solo quando cambia, così documentazione e tipi restano aggiornati senza touching manuali (package.json:7-13, scripts/sync-datocms.mjs:1-110).
-
-**Environment & Secrets**
-
-- DatoCMS tokens (`DATOCMS_PUBLISHED_CONTENT_CDA_TOKEN`, `DATOCMS_API_TOKEN` per gli strumenti CLI) plus eventual preview secrets (riintroducili solo quando implementi `/api/preview`) sono dichiarati in datocms.json, ma solo il token pubblicato è validato via Astro env schema (datocms.json:1-31, astro.config.mjs:6-16).
-- Il token locale per la CLI (`DATOCMS_API_TOKEN`) può essere un ruolo “Read-only” o dedicato allo schema generation; rimane opzionale su Vercel perché la pipeline cloud non rigenera lo schema (scripts/sync-datocms.mjs:1-110).
-- `DATOCMS_DRAFT_CONTENT_CDA_TOKEN` non è referenziato dal codice; tienilo fuori da Vercel finché non esiste una pipeline di preview e prevedi una rotazione se era stato condiviso (src/lib/datocms/executeQuery.ts:13-26).
-- Su Vercel sono indispensabili `DATOCMS_PUBLISHED_CONTENT_CDA_TOKEN`, `PUBLIC_DATOCMS_SITE_SEARCH_API_TOKEN`, `PUBLIC_SITE_URL`, oltre a `NODE_ENV=production`; il token CLI (`DATOCMS_API_TOKEN`) resta facoltativo e può stare solo negli ambienti di sviluppo (datocms.json:1-31, astro.config.mjs:6-16).
-- `DATOCMS_PUBLISHED_CONTENT_CDA_TOKEN` (server-only, GraphQL CDA) e `PUBLIC_DATOCMS_SITE_SEARCH_API_TOKEN` (client-side, Site Search API) vanno mantenuti separati: il primo offre accesso completo ai contenuti pubblicati via query personalizzate e non deve uscire dal build server; il secondo espone solo l’indice pubblico per la ricerca e può vivere nel browser senza rischiare dati sensibili (src/lib/datocms/executeQuery.ts:1-21, src/pages/cerca/index.astro:10-78).
-- Per `PUBLIC_DATOCMS_SITE_SEARCH_API_TOKEN` crea in DatoCMS un ruolo dedicato (es. “Search Role”) con l’unico permesso **Perform Site Search API calls**, poi genera da Site Search → API tokens un token associato a quel ruolo; non usare token CDA/CMA o ruoli con privilegi aggiuntivi, perché il valore finisce nel browser. Evita ruoli “Admin” o “Editor” per il token della ricerca pubblica.
-- Oltre ai token, il runtime legge variabili standard come `NODE_ENV`, `CI`, `CONTINUOUS_INTEGRATION`, `VERCEL` e `NETLIFY`; attiva solo quelle necessarie su Vercel (`NODE_ENV`, `VERCEL`) e documenta gli interruttori opzionali per gli script locali (scripts/build-search-client.mjs:26-31).
-- Public runtime expects `PUBLIC_SITE_URL` per la sitemap e `PUBLIC_DATOCMS_SITE_SEARCH_API_TOKEN` per la pagina di ricerca; valori mancanti causano errori di build (src/pages/sitemap.xml.ts:5-44, src/pages/cerca/index.astro:6-28).
-
-**Preview & Drafts**
-
-- There is no `/api/preview` endpoint, DraftMode toggler, or QueryListener implementation even though AGENTS.md calls for them; as a result editors cannot trigger draft previews or live updates (AGENTS.md:73-89, src/lib/datocms/executeQuery.ts:13-26).
-- `executeQuery` always uses the published CDA token, so draft mode cannot be enabled without code changes; this also prevents secure gating of preview tokens (src/lib/datocms/executeQuery.ts:13-26).
-
-**Monitoring & Logging**
-
-- Client monitoring relies on Google Analytics (legacy UA), Vercel Analytics, and Vercel Speed Insights; there is no server-side logging, error tracking, or health checks configured (src/layouts/BaseLayout.astro:132-210).
-- No CI/CD workflow exists to run builds before deployment; sviluppatorə ora possono eseguire `npm run test` (format → lint → build) manualmente, ma serve ancora automatizzare la pipeline in CI (README.md:49-66, package.json:7-23).
-
-**Gaps & Recommendations**
-
-- Protect the `/staff` routes before deploying; add authentication middleware or move the catalogue export into a secured API function (src/pages/staff/index.astro:1-55).
-- Document required environment variables in a dedicated ops runbook and add validation for draft/CMA tokens similar to the published token check (astro.config.mjs:6-16, .env.example:1-3).
-- L’endpoint prerender `src/pages/llms-full.txt.ts` genera il file `/llms-full.txt` durante la build; non servono script manuali, ma documenta quando aggiornare la logica se cambia la struttura del catalogo (src/pages/llms-full.txt.ts, src/pages/llms-full/\_graphql.ts).
 # Operations & Deployment
 
-## Hosting Targets
-- The project configuration currently assumes **Cloudflare Pages/Workers** (`@astrojs/cloudflare` adapter, `wrangler.toml`, `functions/` directory). However, stakeholder requirements specify **Vercel**. A decision is needed so build scripts, environment variables, and caching strategies align with the chosen platform.
-- Preview URLs in `README.md` point to Cloudflare Pages. If migrating to Vercel, update docs and automation accordingly.
+## Hosting & Environments
+- **Platform**: Vercel. The Astro project now uses `@astrojs/vercel/serverless`; deployments should be managed via the Vercel dashboard or CLI (`npm run deploy:vercel`).
+- **Build Command**: `npm run build` (runs `translations:fetch` then `astro build`). Vercel’s default install command (`npm install`) suffices as long as `DATOCMS_API_TOKEN` is present.
+- **Output**: Serverless functions plus static assets under `.vercel/output`. Do not check compiled `dist/` bundles into git.
+- **Environment Variables**: Configure at minimum `DATOCMS_API_TOKEN` (read-only CDA or schema token) and optional `DATOCMS_ENVIRONMENT` in Vercel project settings. Client-side tokens such as `PUBLIC_DATOCMS_SITE_SEARCH_API_TOKEN` must remain segregated from server tokens.
 
-## Build Pipeline
-- `npm run dev` → runs `scripts/sync-datocms.mjs` (schema generation + docs refresh) before starting `astro dev`.
-- `npm run build` → executes `translations:fetch` to pull translations via GraphQL, then runs `astro build`. Schema generation is **not** invoked automatically, so ensure `schema.ts` is up-to-date before CI builds.
-- `npm run preview` / `npm run preview:cloudflare` → local previews via Astro or Wrangler.
-- Deployment scripts (`deploy:preview`, `deploy`) assume Cloudflare Pages CLI. No scripts exist for Vercel (`vercel deploy`).
+## Local & CI Workflow
+- `npm run dev` triggers `scripts/sync-datocms.mjs` before `astro dev`, regenerating `schema.ts` and refreshing `docs/DATOCMS.md` when a management token is available.
+- `npm run build` should be the default CI step. Until `npm run codegen` succeeds again, type drift remains a risk; fixing the GraphQL documents restores that step.
+- Add a GitHub Actions workflow to execute `npm ci`, `npm run sync-datocms`, `npm run codegen`, and `npm run build` to catch regressions before merging.
 
-## Environment Management
-- Required secrets: `DATOCMS_API_TOKEN` (read/write token for schema generation and CDA access) and `DATOCMS_ENVIRONMENT` (defaults to `start`).
-- Secrets are currently stored in plain text (`.env`, `.dev.vars`) inside the repo. Move to platform secret stores (Vercel ENV, Cloudflare Pages environment variables) and rotate compromised tokens.
-- Debug routes and test scripts dump environment metadata. Remove them once infrastructure debugging is complete.
+## Preview & Revalidation
+- Draft/preview mode is not yet implemented. Plan to add `/api/preview`, QueryListener support, and signed cookies so editors can view unpublished content without exposing draft tokens.
+- No ISR or webhook revalidation pipeline exists. Once preview is in place, configure DatoCMS webhooks to trigger `vercel deploy --prod --prebuilt` or Vercel’s revalidation API for relevant routes.
 
-## Content Sync & DatoCMS
-- `scripts/sync-datocms.mjs` handles schema generation (`npx datocms schema:generate schema.ts`) and refreshes `docs/DATOCMS.md` from the public docs.
-- `scripts/fetch-translations.mjs` queries `allTranslations(first: 500)`. This collection is not currently available in the schema, causing runtime errors. Revisit the Dato content model or adjust the script to the actual translation source.
-- No webhooks or revalidation endpoints are implemented. When running on Vercel, plan for webhook-triggered ISR (or manual redeploys) to refresh content.
+## Secrets Management
+- Rotate the leaked management token in `.env`, remove local secret files from git history, and rely on Vercel-managed secrets for all deployments.
+- Document required variables in `README.md` and ensure `.env.example` reflects the minimal local setup (published CDA token, optional environment name).
 
-## CI / Monitoring
-- There is no CI pipeline. Introduce at least a GitHub Actions workflow that runs `npm ci`, `npm run sync-datocms` (with a read-only token), `npm run build`, and `npm run codegen` once the documents are fixed.
-- No observability or error reporting is wired in. Plan for Vercel Analytics or a lightweight Sentry/Logflare integration if runtime diagnostics are needed.
+## Monitoring & Observability
+- Front-end telemetry currently uses Google Analytics, Iubenda scripts, and Vercel Analytics. There is no server-side error reporting; consider Sentry or Logflare once SSR traffic grows.
+- Debug routes (`src/pages/api/test-datocms.ts`, `src/pages/api/debug.ts`, `src/pages/test-env.astro`, `src/pages/env-check.astro`) should be removed or guarded to avoid leaking environment state in production.
 
-## Third-Party Services
-- **Beddy booking widget** loads via `public/beddy-loader.js`. The widget is injected whenever a page passes a `beddyId`. Ensure production CSP allows `cdn.beddy.io` and monitor for version changes.
-- Google Fonts are loaded from the CDN. If stricter CSP is required, mirror fonts locally or use Vercel’s font optimisations.
-
-## Outstanding Operational Tasks
-1. Decide on and configure the production platform (Vercel vs Cloudflare). Update adapters, deployment scripts, and documentation accordingly.
-2. Centralise secret management and rotate the leaked DatoCMS token.
-3. Establish CI with build/codegen/test steps and block merges on failure.
-4. Implement content revalidation (webhook or scheduled rebuild) once hosting strategy is locked in.
+## Backlog
+- Secure the `/staff` routes before production (authentication or access removal).
+- Implement caching strategy for frequent CDA queries (locales, navigation, home content) to reduce latency and rate-limit exposure.
+- Ensure translations pipeline (`scripts/fetch-translations.mjs`) aligns with the actual DatoCMS model before relying on generated JSON files.

@@ -34,7 +34,7 @@
 - `src/lib/datocms/queries/*.graphql` — Legacy colocated documents for apartments, home, moods, navigation, services, etc. Many reference outdated models and need curation.
 - `src/lib/i18n/index.ts` — Rosetta-based locale utilities (cookie handling, translation loader, URL localisation helper).
 - `src/lib/seo/index.ts` — Helpers to assemble meta tags, alternate links, and robots.txt content.
-- `src/lib/server/datocms.ts`, `src/lib/datocms/api-wrapper.ts`, `api-cloudflare.ts`, `cloudflare.ts`, `cloudflare-context.ts`, `get-client.ts` — Alternate GraphQL client helpers used during Cloudflare experiments. Most are currently unused and candidates for removal once a single abstraction is finalised.
+- Legacy deployment-specific helpers have been removed; `src/lib/datocms/index.ts` is now the canonical entry point for CDA requests.
 
 ## Scripts & Tooling
 - `scripts/sync-datocms.mjs` — Loads `.env`, runs `npx datocms schema:generate schema.ts`, and refreshes `docs/DATOCMS.md` from the public docs.

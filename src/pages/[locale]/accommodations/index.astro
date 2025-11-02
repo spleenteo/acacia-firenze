@@ -225,7 +225,7 @@ const bedroomCounts = [...new Set(apartments.map(a => a.bedrooms).filter(Boolean
 </Layout>
 
 <script is:inline>
-  // Apartment filtering functionality - inline to ensure it works on Cloudflare
+  // Apartment filtering functionality kept inline to avoid client bundler discrepancies across hosts
   (function() {
     // Wait for DOM to be ready
     function initializeFilters() {

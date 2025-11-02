@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 
 async function testDeployment() {
-  const deploymentUrl = 'https://acacia-firenze.pages.dev';
+  const deploymentUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL || 'https://acacia-firenze.vercel.app';
   
   console.log('Testing deployment at:', deploymentUrl);
   
