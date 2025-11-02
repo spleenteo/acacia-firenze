@@ -7,7 +7,7 @@ import MoodCard from '@components/MoodCard.astro'
 import HomeMoodCard from '@components/HomeMoodCard.astro'
 import BeddyWidget from '@components/BeddyWidget.astro'
 import { getSupportedLocales } from '@lib/i18n'
-import { getHomePageOriginal, getAllApartments } from '@lib/datocms/api'
+import { getHomePage, getAllApartments } from '@lib/datocms/api'
 import type { GetStaticPaths } from 'astro'
 
 export const prerender = true
@@ -29,7 +29,7 @@ if (!locale) {
 }
 
 // Fetch data from DatoCMS
-const homePage = await getHomePageOriginal(locale)
+const homePage = await getHomePage(locale)
 const apartments = await getAllApartments(locale, 6) // Get first 6 apartments
 
 // SEO meta tags

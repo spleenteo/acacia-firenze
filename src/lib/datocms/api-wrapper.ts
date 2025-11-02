@@ -158,10 +158,10 @@ export async function getApartmentBySlugRuntime(locale: Locale, slug: string, ru
   return data.apartment
 }
 
-export async function getHomePageOriginalRuntime(locale: Locale, runtime?: any) {
+export async function getHomePageRuntime(locale: Locale, runtime?: any) {
   const query = gql`
-    query GetHomePageOriginal($locale: SiteLocale!) {
-      homePageOriginal(locale: $locale) {
+    query GetHomePageFull($locale: SiteLocale!) {
+      homePage(locale: $locale) {
         id
         title
         claim
@@ -231,5 +231,5 @@ export async function getHomePageOriginalRuntime(locale: Locale, runtime?: any) 
   `
   
   const data = await datocmsQuery<any>(query, { locale }, runtime)
-  return data.homePageOriginal
+  return data.homePage
 }

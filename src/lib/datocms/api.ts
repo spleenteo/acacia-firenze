@@ -2,10 +2,10 @@ import { datocmsRequest } from './index'
 import type { Locale } from '../i18n'
 import { gql } from 'graphql-request'
 
-// Query per HomePage Original
-const HOME_PAGE_ORIGINAL_QUERY = gql`
-  query GetHomePageOriginal($locale: SiteLocale!) {
-    homePageOriginal(locale: $locale) {
+// Query per HomePage
+const HOME_PAGE_QUERY = gql`
+  query GetHomePageFull($locale: SiteLocale!) {
+    homePage(locale: $locale) {
       id
       title
       claim
@@ -267,13 +267,13 @@ const APARTMENT_BY_SLUG_QUERY = gql`
   }
 `
 
-// Homepage Original
-export async function getHomePageOriginal(locale: Locale) {
+// Homepage
+export async function getHomePage(locale: Locale) {
   const data = await datocmsRequest<any>(
-    HOME_PAGE_ORIGINAL_QUERY,
+    HOME_PAGE_QUERY,
     { locale }
   )
-  return data.homePageOriginal
+  return data.homePage
 }
 
 // Apartments
@@ -286,11 +286,6 @@ export async function getAllApartments(locale: Locale, limit = 100) {
 }
 
 // Altri metodi esistenti commentati per ora
-export async function getHomePage(locale: Locale) {
-  // TODO: Implementare
-  return null
-}
-
 export async function getApartmentBySlug(locale: Locale, slug: string) {
   const data = await datocmsRequest<any>(
     APARTMENT_BY_SLUG_QUERY,
