@@ -14,3 +14,24 @@
 - `llms-full.txt` intentionally republishes large slices of content, including author bios and contact mailto links; confirm that this dataset is acceptable for open distribution and redact sensitive fields if needed (dist/llms-full.txt via src/pages/llms-full.txt.ts).
 - Environment tokens are read via Astro’s env schema, but `.env.example` only documents the published CDA token; document the draft and CMA tokens separately to reduce misconfiguration risk (astro.config.mjs:6-16, .env.example:1-3).
 - Verifica che `PUBLIC_DATOCMS_SITE_SEARCH_API_TOKEN` sia emesso tramite un ruolo DatoCMS limitato al permesso “Perform Site Search API calls”; token riutilizzati dalla CMA o da ruoli admin finiscono nel bundle client e concedono accesso in scrittura all’API (src/pages/cerca/index.astro:6-78, DatoCMS Site Search → API tokens).
+# Security Review
+
+## Critical (P1)
+- **Leaked DATOCMS API token** — `.env:1` and `.dev.vars:5` contain an active management token that is committed to git. This credential must be revoked in DatoCMS, removed from history, and replaced with environment-specific secrets before the next deploy.
+- **Unprotected diagnostic endpoints** — Several routes (`src/pages/api/test-datocms.ts`, `src/pages/api/debug.ts`, `src/pages/test-env.astro`, `src/pages/env-check.astro`, `functions/api/env-test.js`) are publicly reachable and enumerate runtime environment keys, token lengths, and schema data. They provide attackers with reconnaissance and should be deleted or gated behind authentication/feature flags.
+
+## High (P2)
+- **Verbose GraphQL error logging** — `datocmsRequest` logs the full query and variables on failure (`src/lib/datocms/index.ts:34-41`). If mutations or PII are ever sent, these logs could leak sensitive payloads. Sanitize errors before logging or downgrade to debug-only logging.
+- **Credential discovery scripts** — Multiple helper modules (`src/lib/datocms/api-cloudflare.ts`, `cloudflare.ts`, `cloudflare-context.ts`, `src/lib/server/datocms.ts`) traverse `Astro.locals`, `context.env`, and `process.env`, logging where secrets were found. Consolidate into a single helper without console output to reduce the attack surface.
+- **3rd-party widget injection** — `public/beddy-loader.js` loads external JS from `https://cdn.beddy.io` without Subresource Integrity or CSP controls. Ensure the domain is explicitly whitelisted in the eventual CSP and monitor for supply-chain changes.
+
+## Medium / Observations
+- **Preview/auth flows missing** — There is no `/api/preview` toggle or QueryListener, so editors cannot restrict draft access. Anyone who discovers unpublished slugs would see 404 placeholders, but future preview work must ensure draft tokens stay server-side.
+- **No response-hardening headers** — Neither Astro nor Cloudflare configuration sets security headers (CSP, Permissions-Policy, HSTS). Add them via adapter config or a Vercel/Cloudflare edge middleware once the hosting target is confirmed.
+- **Cookie scope** — `setLocaleCookie` marks the locale cookie as `httpOnly` and `sameSite=lax` (good), but leaving `secure` implicit means it may be sent over HTTP in local previews. When moving to production enforce `secure: true`.
+
+## Recommended Next Steps
+1. Rotate all DatoCMS tokens, scrub them from git history, and move secrets into environment managers (Vercel/KV/Cloudflare). Add `.env`/`.dev.vars` to `.gitignore` if not already.
+2. Remove or guard the debug routes before shipping. Add automated tests or lint rules to prevent re-introduction of similar files.
+3. Centralise GraphQL client creation without console noise, and add structured error logging that avoids dumping queries/variables.
+4. Plan CSP/headers configuration once deployment platform is chosen; include `cdn.beddy.io`, `fonts.googleapis.com`, and Dato image domains as needed.

@@ -26,3 +26,39 @@
 - `src/pages/…/_graphql.ts` files import component fragments (`BOOK_CARD_FRAGMENT`, `BANNER_SECTION_FRAGMENT`, etc.) to reduce duplication when building queries.
 - Shared logic for authors, books, suppliers, SEO, and structured text lives under `src/lib`, with TypeScript types mirroring the generated `schema.ts` file (src/lib/\*.ts, schema.ts).
 - Global styles and Tailwind configuration establish the design system; Tailwind is integrated via `@astrojs/tailwind` with custom colors and zero-radius defaults (src/styles/global.css, tailwind.config.mjs).
+# Architecture Overview
+
+## Stack & Runtime
+- **Framework**: Astro 5.10.2 configured for server output. Runtime integrations currently target the Cloudflare adapter (`astro.config.mjs`), even though project requirements call for Vercel. This mismatch should be reconciled (either adopt the Vercel adapter or update the deployment plan).
+- **Styling**: Tailwind CSS 4 (via `@tailwindcss/vite`) with DaisyUI for components and a thin custom theme in `src/app.css`.
+- **Rendering model**: Pages are server-rendered Astro components; no client islands are enabled except for third-party widgets (Beddy) and data attributes that trigger full-page reloads. View transitions are globally enabled in `layouts/Layout.astro`.
+- **CMS**: DatoCMS provides all dynamic content over GraphQL. The project depends on generated types (`schema.ts`, `src/lib/datocms/types.ts`) and the `@datocms/astro` image helper for responsive assets.
+
+## Routing & Page Composition
+- `src/pages/index.astro` inspects the request (headers, cookies, URL) to redirect users to their preferred locale.
+- `src/pages/[locale]/index.astro` is the primary home route. It fetches the home singleton and apartment promos from DatoCMS, renders hero/mood/promo sections, and optionally injects the Beddy booking widget.
+- `src/pages/[locale]/[...slug].astro` is a placeholder for secondary marketing pages (experiences, blog, etc.). It does not yet fetch content; copy is static.
+- Additional routes (`env-check.astro`, `test-env.astro`, `/api/debug`, etc.) exist solely for debugging and leak environment metadata. They should be removed or protected before production.
+
+## Data Flow & Integrations
+- `src/lib/datocms/index.ts` wraps `graphql-request` and reads `DATOCMS_API_TOKEN`/`DATOCMS_ENVIRONMENT` from `astro:env/server`. Every high-level fetch in `src/lib/datocms/api.ts` funnels through this helper.
+- GraphQL queries live inline inside `api.ts` as `gql` strings; there is also a legacy `src/lib/datocms/queries/` directory with colocation fragments. Several of those documents reference models that no longer exist (`apartmentsPage`, `allTranslations`) which currently breaks `npm run codegen`.
+- Locale discovery (`src/lib/datocms/locales.ts`) hits `_site.locales` and caches the result for 30 minutes in module scope. On Cloudflare/Vercel this cache is not guaranteed to persist between requests.
+- Utility modules duplicate responsibility for client creation (`get-client.ts`, `cloudflare.ts`, `cloudflare-context.ts`, `server/datocms.ts`, `api-cloudflare.ts`). Most are unused, creating confusion around the “official” runtime integration point.
+- Translations are loaded on demand via Rosetta (`TranslationsProvider.astro`) but the generated JSON catalogs are absent; `scripts/fetch-translations.mjs` is supposed to write them by querying DatoCMS but currently targets an unavailable `allTranslations` collection.
+
+## Build, Scripts & Generated Assets
+- `npm run dev` runs `npm run sync-datocms` before `astro dev`. The sync script loads `.env`, executes `npx datocms schema:generate schema.ts`, and refreshes `docs/DATOCMS.md` from datocms.com.
+- `npm run build` only runs `translations:fetch` before `astro build`; schema generation does **not** run automatically in CI builds, so types can drift.
+- `npm run preview` / `preview:cloudflare` rely on Astro’s preview server and Wrangler respectively. There is no Vercel-optimized build step despite that being the stated hosting target.
+- The compiled `dist/` output (including `_worker.js` bundles) is tracked in git, adding noise to diffs and risking accidental deployment of stale artifacts.
+
+## Environment Configuration
+- Required secrets: `DATOCMS_API_TOKEN` (read-write in scripts, read-only in production) and optional `DATOCMS_ENVIRONMENT`. They are defined through Astro’s environment schema but also hard-coded in `.env` and `.dev.vars`.
+- No middleware or runtime guard ensures these values exist at request time; multiple debug routes attempt to locate them by probing different objects (`Astro.locals`, `context.env`).
+
+## Known Architectural Gaps
+- Preview/draft flows (`/api/preview`, QueryListener) requested by project standards are absent. All pages run against the published environment.
+- Secondary routes (`[...slug].astro`) do not yet resolve content; navigation assumes their existence.
+- Multiple GraphQL helper implementations increase maintenance burden and make it unclear which path should be used for Cloudflare vs. server builds.
+- Hosting configuration, documentation, and scripts conflict (Cloudflare adapter vs. Vercel expectations). Unifying on a single deployment target will simplify tooling, secrets management, and caching strategy.

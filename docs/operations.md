@@ -30,3 +30,38 @@
 - Protect the `/staff` routes before deploying; add authentication middleware or move the catalogue export into a secured API function (src/pages/staff/index.astro:1-55).
 - Document required environment variables in a dedicated ops runbook and add validation for draft/CMA tokens similar to the published token check (astro.config.mjs:6-16, .env.example:1-3).
 - L’endpoint prerender `src/pages/llms-full.txt.ts` genera il file `/llms-full.txt` durante la build; non servono script manuali, ma documenta quando aggiornare la logica se cambia la struttura del catalogo (src/pages/llms-full.txt.ts, src/pages/llms-full/\_graphql.ts).
+# Operations & Deployment
+
+## Hosting Targets
+- The project configuration currently assumes **Cloudflare Pages/Workers** (`@astrojs/cloudflare` adapter, `wrangler.toml`, `functions/` directory). However, stakeholder requirements specify **Vercel**. A decision is needed so build scripts, environment variables, and caching strategies align with the chosen platform.
+- Preview URLs in `README.md` point to Cloudflare Pages. If migrating to Vercel, update docs and automation accordingly.
+
+## Build Pipeline
+- `npm run dev` → runs `scripts/sync-datocms.mjs` (schema generation + docs refresh) before starting `astro dev`.
+- `npm run build` → executes `translations:fetch` to pull translations via GraphQL, then runs `astro build`. Schema generation is **not** invoked automatically, so ensure `schema.ts` is up-to-date before CI builds.
+- `npm run preview` / `npm run preview:cloudflare` → local previews via Astro or Wrangler.
+- Deployment scripts (`deploy:preview`, `deploy`) assume Cloudflare Pages CLI. No scripts exist for Vercel (`vercel deploy`).
+
+## Environment Management
+- Required secrets: `DATOCMS_API_TOKEN` (read/write token for schema generation and CDA access) and `DATOCMS_ENVIRONMENT` (defaults to `start`).
+- Secrets are currently stored in plain text (`.env`, `.dev.vars`) inside the repo. Move to platform secret stores (Vercel ENV, Cloudflare Pages environment variables) and rotate compromised tokens.
+- Debug routes and test scripts dump environment metadata. Remove them once infrastructure debugging is complete.
+
+## Content Sync & DatoCMS
+- `scripts/sync-datocms.mjs` handles schema generation (`npx datocms schema:generate schema.ts`) and refreshes `docs/DATOCMS.md` from the public docs.
+- `scripts/fetch-translations.mjs` queries `allTranslations(first: 500)`. This collection is not currently available in the schema, causing runtime errors. Revisit the Dato content model or adjust the script to the actual translation source.
+- No webhooks or revalidation endpoints are implemented. When running on Vercel, plan for webhook-triggered ISR (or manual redeploys) to refresh content.
+
+## CI / Monitoring
+- There is no CI pipeline. Introduce at least a GitHub Actions workflow that runs `npm ci`, `npm run sync-datocms` (with a read-only token), `npm run build`, and `npm run codegen` once the documents are fixed.
+- No observability or error reporting is wired in. Plan for Vercel Analytics or a lightweight Sentry/Logflare integration if runtime diagnostics are needed.
+
+## Third-Party Services
+- **Beddy booking widget** loads via `public/beddy-loader.js`. The widget is injected whenever a page passes a `beddyId`. Ensure production CSP allows `cdn.beddy.io` and monitor for version changes.
+- Google Fonts are loaded from the CDN. If stricter CSP is required, mirror fonts locally or use Vercel’s font optimisations.
+
+## Outstanding Operational Tasks
+1. Decide on and configure the production platform (Vercel vs Cloudflare). Update adapters, deployment scripts, and documentation accordingly.
+2. Centralise secret management and rotate the leaked DatoCMS token.
+3. Establish CI with build/codegen/test steps and block merges on failure.
+4. Implement content revalidation (webhook or scheduled rebuild) once hosting strategy is locked in.
